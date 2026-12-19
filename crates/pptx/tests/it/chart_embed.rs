@@ -355,3 +355,27 @@ fn a_chart_past_the_point_budget_is_saved_whole() {
         .expect("chart xml");
     assert!(xml.contains("externalData") && xml.contains("c:pie"), "{xml}");
 }
+
+#[test]
+fn unchanged_chart_with_a_deleted_series_label_keeps_its_workbook() {
+    let mut zip = zip::ZipArchive::new(Cursor::new(with_workbook(&chart_pptx()))).expect("zip");
+    let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).expect("entry");
+        let name = f.name().to_string();
+        let mut data = vec![];
+        f.read_to_end(&mut data).expect("read");
+        if name.starts_with("ppt/charts/chart") && name.ends_with(".xml") {
+            let xml = String::from_utf8(data).expect("chart xml");
+            assert!(xml.contains("<c:cat>"), "{xml}");
+            data = xml.replacen("<c:cat>", r#"<c:dLbls><c:delete val="1"/></c:dLbls><c:cat>"#, 1).into_bytes();
+        }
+        out.start_file(&name, zip::write::SimpleFileOptions::default()).expect("start");
+        out.write_all(&data).expect("write");
+    }
+    let source = out.finish().expect("finish").into_inner();
+    let saved = deckcraft_pptx::export(&deckcraft_pptx::import(&source).expect("import")).expect("export");
+    let parts = parts(&saved);
+    assert!(parts.iter().any(|(_, data)| data == WORKBOOK), "the embedded workbook is kept");
+    assert!(parts.iter().any(|(n, _)| n.starts_with("ppt/charts/_rels/")), "the chart keeps its relationships");
+}
