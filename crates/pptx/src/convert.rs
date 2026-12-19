@@ -1344,37 +1344,16 @@ fn chart_to(c: &dm_chart::Chart) -> cd_chart::Chart {
         && let Some(raw) = &c.raw
         && let Some(parsed) = cd_chart::read::read_chart_xml(raw.as_bytes()).or_else(|| cd_chart::chartex::read_chartex_xml(raw.as_bytes()))
     {
-        out.category_format = parsed.category_format.clone();
+        out.category_format = parsed.category_format;
         out.date_1904 = parsed.date_1904;
-        out.data_table = parsed.data_table.clone();
+        out.data_table = parsed.data_table;
         out.first_slice_angle = parsed.first_slice_angle;
-        out.pivot_source = parsed.pivot_source.clone();
-        for (dst, src) in out.series.iter_mut().zip(&parsed.series) {
-            dst.refs = src.refs.clone();
+        out.pivot_source = parsed.pivot_source;
+        for (dst, src) in out.series.iter_mut().zip(parsed.series) {
+            dst.refs = src.refs;
         }
-        restore_deleted_labels(&mut out, &parsed);
     }
     out
-}
-
-/// Import marks a series whose labels the part deletes (`apply_series_dlbls_delete`), which the
-/// reader itself does not. Left in place, the writer takes an untouched chart for an edited one
-/// and rewrites it without its workbook and style parts. The mark is taken off again when that
-/// makes the chart the one that was read; an edited chart keeps it.
-fn restore_deleted_labels(chart: &mut cd_chart::Chart, parsed: &cd_chart::Chart) {
-    let marked = |s: &cd_chart::Series, read: &cd_chart::Series| s.data_labels == Some(false) && read.data_labels.is_none();
-    if !chart.series.iter().zip(&parsed.series).any(|(s, read)| marked(s, read)) {
-        return;
-    }
-    let mut unmarked = chart.clone();
-    for (s, read) in unmarked.series.iter_mut().zip(&parsed.series) {
-        if marked(s, read) {
-            s.data_labels = None;
-        }
-    }
-    if cd_chart::write::chart_xml(&unmarked).1 {
-        *chart = unmarked;
-    }
 }
 
 fn apply_series_dlbls_delete(raw: &str, series: &mut [dm_chart::Series]) {
