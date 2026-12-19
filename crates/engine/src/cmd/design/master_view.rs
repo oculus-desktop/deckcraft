@@ -264,6 +264,8 @@ pub(super) fn insert_layout(s: &mut Session, p: &Value) -> Result<Value> {
                 background: None,
                 show_master_shapes: true,
                 preserve: true,
+                transition: None,
+                hf: None,
                 color_map: None,
                 raw_ext: None,
             },

@@ -14,7 +14,7 @@ use deckcraft_model::{Comment, CustomShow, Geom, LayoutType, PhType, Presentatio
 const CHIME: &[u8] = b"RIFFdeckcraft-chime-WAVEfmt ";
 
 fn link(action: Action) -> Hyperlink {
-    Hyperlink { action, tooltip: String::new(), highlight_click: false, sound: None, stop_sound: false, zoom_return: None }
+    Hyperlink { action, tooltip: String::new(), highlight_click: false, sound: None, stop_sound: false, text_color: false, zoom_return: None }
 }
 
 fn box_at(p: &mut Presentation, name: &str, x: f64, y: f64) -> Shape {
@@ -72,6 +72,7 @@ fn deck() -> Presentation {
                             highlight_click: false,
                             sound: None,
                             stop_sound: false,
+                            text_color: false,
                             zoom_return: None,
                         }),
                         ..Default::default()
@@ -98,6 +99,7 @@ fn deck() -> Presentation {
         highlight_click: true,
         sound: None,
         stop_sound: false,
+        text_color: false,
         zoom_return: None,
     });
     a.shapes.push(site);
@@ -124,6 +126,7 @@ fn deck() -> Presentation {
         highlight_click: false,
         sound: None,
         stop_sound: true,
+        text_color: false,
         zoom_return: None,
     });
     a.shapes.push(hover);
@@ -136,6 +139,7 @@ fn deck() -> Presentation {
         highlight_click: true,
         sound: None,
         stop_sound: false,
+        text_color: false,
         zoom_return: None,
     });
     a.shapes.push(home);
@@ -147,6 +151,7 @@ fn deck() -> Presentation {
         highlight_click: false,
         sound: Some(chime),
         stop_sound: false,
+        text_color: false,
         zoom_return: None,
     });
     a.shapes.push(board);

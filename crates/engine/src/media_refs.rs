@@ -363,6 +363,7 @@ mod tests {
                 highlight_click: false,
                 sound: Some(MediaId(9006)),
                 stop_sound: false,
+                text_color: false,
                 zoom_return: None,
             }),
             text: Some(text),

@@ -377,7 +377,8 @@ pub fn run(ctx: &Ctx, shape: &Shape, para: &crate::text::Paragraph, run: &RunPro
         // A colour or underline on the run, or on the same `defRPr` that carries the link, is
         // kept. A colour that arrived only from a list style is not.
         let from_def = run.link.is_none();
-        if run.fill.is_none() && !(from_def && para.def_props.fill.is_some()) {
+        let text_color = r.link.as_ref().is_some_and(|l| l.text_color);
+        if !text_color && run.fill.is_none() && !(from_def && para.def_props.fill.is_some()) {
             let mut link_color = ColorRef::scheme(SchemeSlot::Hlink);
             // A built-in theme may use the same colour for its hyperlink and a shape fill. Other
             // themes, and built-in accents with another hyperlink colour, keep their hyperlink

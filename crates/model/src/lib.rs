@@ -775,6 +775,11 @@ pub struct Layout {
     pub background: Option<Background>,
     pub show_master_shapes: bool,
     pub preserve: bool,
+    /// The slide transition and `p:hf` switches read from a .pptx, kept for saving.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transition: Option<Transition>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hf: Option<Vec<(String, String)>>,
     /// `clrMapOvr`: a colour map replacing the master's for this layout and the slides using it
     /// (dark "section" layouts map `bg1` to `dk1`); None follows the master.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -814,6 +819,11 @@ pub struct Master {
     /// `bg1`→`lt1` etc. Default mapping when empty.
     pub color_map: Vec<(String, String)>,
     pub preserve: bool,
+    /// The slide transition and `p:hf` switches read from a .pptx, kept for saving.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transition: Option<Transition>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hf: Option<Vec<(String, String)>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub raw_ext: Option<String>,
 }

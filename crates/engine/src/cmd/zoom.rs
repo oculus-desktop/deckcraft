@@ -163,6 +163,7 @@ fn zoom(s: &mut Session, p: &Value) -> Result<Value> {
                     zoom_return: back.then_some(t.last),
                     sound: None,
                     stop_sound: false,
+                    text_color: false,
                 }),
                 ..Default::default()
             });

@@ -26,6 +26,7 @@ fn link_to(slide: SlideId) -> Option<Hyperlink> {
         highlight_click: false,
         sound: None,
         stop_sound: false,
+        text_color: false,
         zoom_return: None,
     })
 }

@@ -84,6 +84,7 @@ pub fn rich_deck() -> Presentation {
                                 highlight_click: false,
                                 sound: None,
                                 stop_sound: false,
+                                text_color: false,
                                 zoom_return: None,
                             }),
                             ..Default::default()
@@ -164,6 +165,7 @@ pub fn rich_deck() -> Presentation {
         highlight_click: true,
         sound: None,
         stop_sound: false,
+        text_color: false,
         zoom_return: None,
     });
     let mut c = shape(&mut p, "Freeform", 450.0, 120.0, 100.0, 100.0);
@@ -357,6 +359,7 @@ pub fn rich_deck() -> Presentation {
         highlight_click: false,
         sound: None,
         stop_sound: false,
+        text_color: false,
         zoom_return: None,
     });
     let mut eq = shape(&mut p, "Equation", 100.0, 450.0, 300.0, 40.0);

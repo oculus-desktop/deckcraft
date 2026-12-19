@@ -698,6 +698,7 @@ fn hyperlink_to(h: &dm_text::Hyperlink) -> cd_text::Hyperlink {
         sound: h.sound.map(media_id_to),
         stop_sound: h.stop_sound,
         zoom_return: h.zoom_return.map(slide_id_to),
+        text_color: h.text_color,
     }
 }
 
@@ -709,6 +710,7 @@ fn hyperlink_from(h: cd_text::Hyperlink) -> dm_text::Hyperlink {
         sound: h.sound.map(media_id_from),
         stop_sound: h.stop_sound,
         zoom_return: h.zoom_return.map(slide_id_from),
+        text_color: h.text_color,
     }
 }
 
@@ -2069,6 +2071,8 @@ fn layout_to(l: &deckcraft_model::Layout) -> craft_pptx::Layout {
         background: l.background.as_ref().map(background_to),
         show_master_shapes: l.show_master_shapes,
         preserve: l.preserve,
+        transition: l.transition.as_ref().map(transition_to),
+        hf: l.hf.clone(),
         color_map: l.color_map.clone(),
         raw_ext: l.raw_ext.clone(),
     }
@@ -2083,6 +2087,8 @@ fn layout_from(l: craft_pptx::Layout) -> deckcraft_model::Layout {
         background: l.background.map(background_from),
         show_master_shapes: l.show_master_shapes,
         preserve: l.preserve,
+        transition: l.transition.map(transition_from),
+        hf: l.hf,
         color_map: l.color_map,
         raw_ext: l.raw_ext,
     }
@@ -2101,6 +2107,8 @@ pub(crate) fn master_to_craft(m: &deckcraft_model::Master) -> craft_pptx::Master
         layouts: m.layouts.iter().map(layout_to).collect(),
         color_map: m.color_map.clone(),
         preserve: m.preserve,
+        transition: m.transition.as_ref().map(transition_to),
+        hf: m.hf.clone(),
         raw_ext: m.raw_ext.clone(),
     }
 }
@@ -2118,6 +2126,8 @@ fn master_from(m: craft_pptx::Master) -> deckcraft_model::Master {
         layouts: m.layouts.into_iter().map(layout_from).collect(),
         color_map: m.color_map,
         preserve: m.preserve,
+        transition: m.transition.map(transition_from),
+        hf: m.hf,
         raw_ext: m.raw_ext,
     }
 }

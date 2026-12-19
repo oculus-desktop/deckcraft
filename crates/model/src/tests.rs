@@ -192,6 +192,7 @@ fn hyperlinked_runs_take_the_theme_hyperlink_look() {
         highlight_click: false,
         sound: None,
         stop_sound: false,
+        text_color: false,
         zoom_return: None,
     });
     let hlink = Some(Fill::solid(ColorRef::scheme(SchemeSlot::Hlink)));
@@ -207,6 +208,7 @@ fn hyperlinked_runs_take_the_theme_hyperlink_look() {
         highlight_click: false,
         sound: None,
         stop_sound: false,
+        text_color: false,
         zoom_return: None,
     });
     assert_eq!(resolve::run(&ctx, title, &para, &RunProps { link: slide, ..Default::default() }).fill, hlink);
@@ -235,6 +237,7 @@ fn linked_text_stays_readable_on_accent_filled_shapes_in_builtin_themes() {
                 highlight_click: false,
                 sound: None,
                 stop_sound: false,
+                text_color: false,
                 zoom_return: None,
             }),
             ..Default::default()
@@ -268,6 +271,7 @@ fn other_themes_keep_their_hyperlink_colour_on_any_fill() {
             highlight_click: false,
             sound: None,
             stop_sound: false,
+            text_color: false,
             zoom_return: None,
         }),
         ..Default::default()
@@ -294,6 +298,7 @@ fn a_hyperlink_colour_the_user_picked_is_kept_with_built_in_accents() {
             highlight_click: false,
             sound: None,
             stop_sound: false,
+            text_color: false,
             zoom_return: None,
         }),
         ..Default::default()
@@ -318,6 +323,7 @@ fn linked_text_uses_opaque_highlight_as_its_background() {
             highlight_click: false,
             sound: None,
             stop_sound: false,
+            text_color: false,
             zoom_return: None,
         }),
         ..Default::default()
@@ -342,6 +348,7 @@ fn translucent_highlight_keeps_the_theme_hyperlink_colour() {
             highlight_click: false,
             sound: None,
             stop_sound: false,
+            text_color: false,
             zoom_return: None,
         }),
         ..Default::default()
@@ -379,6 +386,7 @@ fn automatic_hyperlink_ink_rejects_transparent_theme_colours() {
                     highlight_click: false,
                     sound: None,
                     stop_sound: false,
+                    text_color: false,
                     zoom_return: None,
                 }),
                 ..Default::default()
