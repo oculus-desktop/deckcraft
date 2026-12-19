@@ -432,10 +432,12 @@ fn draw_inner(ctx: &mut RenderContext, rctx: &Ctx, c: &Chart, frame: ChartFrame<
         clamp_soft(label_w(false, (min, max, step)), base * 1.5, area.width() * 0.3)
     };
     let gutter_r = second.filter(|_| !c.y2_hidden).map(|sc| clamp_soft(label_w(true, sc), base * 1.5, area.width() * 0.3)).unwrap_or(0.0);
+    // Category names too long to sit side by side are turned, and the plot gives them room.
+    let slant = if horiz { None } else { slanted_label_room(c, area.width() - gutter - gutter_r, area.height(), base) };
     let plot = if horiz {
         Rect::new(area.x0 + gutter, area.y0, area.x1, auto_plot_bottom(area, base, 1.6))
     } else {
-        Rect::new(area.x0 + gutter, area.y0, area.x1 - gutter_r, auto_plot_bottom(area, base, 1.8))
+        Rect::new(area.x0 + gutter, area.y0, area.x1 - gutter_r, auto_plot_bottom(area, base, slant.map_or(1.8, |room| room / base)))
     };
     if let Some(f) = &c.plot_fill {
         crate::paint::fill_path(ctx, rctx, f, None, &plot.to_path(0.1), plot, m, deckcraft_geom::preset::FillMode::Norm, 1.0, rctx.pres);
@@ -491,7 +493,7 @@ fn draw_inner(ctx: &mut RenderContext, rctx: &Ctx, c: &Chart, frame: ChartFrame<
     let to_x = |v: f64| xscale.map(|(lo, hi, _)| plot.x0 + (v - lo) / positive_span(hi - lo) * plot.width());
     draw_category_labels(
         ctx,
-        &CategoryLabelDrawing { rctx, chart: c, transform: m, area, plot, horiz, band, slot: &slot, xscale, base, text_color: text_col },
+        &CategoryLabelDrawing { rctx, chart: c, transform: m, area, plot, horiz, band, slot: &slot, xscale, base, text_color: text_col, slant },
     );
     if let Some(b) = boxes {
         crate::chartex::draw_boxes(ctx, rctx, c, b, m, plot, band, horiz, &to_v);
@@ -825,6 +827,23 @@ struct CategoryLabelDrawing<'a, 'ctx> {
     xscale: Option<(f64, f64, f64)>,
     base: f64,
     text_color: Rgba,
+    slant: Option<f64>,
+}
+
+/// The height category labels need when turned 45°, or `None` when they fit upright: each on one
+/// or two lines no wider than its share of `width`. Value x axes have no category labels.
+fn slanted_label_room(c: &Chart, width: f64, height: f64, base: f64) -> Option<f64> {
+    if matches!(c.kind, ChartType::Scatter | ChartType::Bubble) || c.categories.is_empty() {
+        return None;
+    }
+    let band = width / c.categories.len() as f64;
+    let text_w = |s: &str| s.chars().count() as f64 * base * 0.5;
+    let crowded = c.categories.iter().any(|n| text_w(n) > band && split_label(n).lines().any(|line| text_w(line) > band));
+    if !crowded {
+        return None;
+    }
+    let longest = c.categories.iter().map(|n| text_w(n)).fold(0.0, f64::max);
+    Some(((longest + base) * std::f64::consts::FRAC_1_SQRT_2 + base).min(height * 0.4))
 }
 
 fn draw_category_labels(ctx: &mut RenderContext, draw: &CategoryLabelDrawing<'_, '_>) {
@@ -854,6 +873,27 @@ fn draw_category_labels(ctx: &mut RenderContext, draw: &CategoryLabelDrawing<'_,
         }
     }
     // Category labels: wrapped onto two lines when they don't fit their band (long date ranges).
+    if let (Some(room), None) = (draw.slant, xscale) {
+        // The longest text that fits the room, and every how many names fit side by side.
+        let length = ((room - base) * std::f64::consts::SQRT_2).max(base);
+        let max_chars = (length / (base * 0.5)).floor().max(2.0) as usize;
+        let every = (base * 1.5 / band.max(1.0)).ceil().max(1.0) as usize;
+        for (i, name) in c.categories.iter().enumerate().step_by(every) {
+            let text =
+                if name.chars().count() > max_chars { format!("{}…", name.chars().take(max_chars - 1).collect::<String>()) } else { name.clone() };
+            let mid = plot.x0 + band * (slot(i) + 0.5);
+            let turned = m * Affine::translate((mid, plot.y1 + base * 0.7)) * Affine::rotate(-std::f64::consts::FRAC_PI_4);
+            label(
+                ctx,
+                rctx,
+                turned,
+                &text,
+                Rect::new(-length, -base * 0.7, 0.0, base * 0.9),
+                LabelStyle { size: base, align: Align::Right, anchor: Anchor::Middle, col: text_col, bold: false },
+            );
+        }
+        return;
+    }
     let wraps = !horiz && c.categories.iter().any(|n| n.chars().count() as f64 * base * 0.5 > band);
     for (i, name) in c.categories.iter().enumerate().filter(|_| xscale.is_none()) {
         let mid = if horiz { plot.y0 + band * (slot(i) + 0.5) } else { plot.x0 + band * (slot(i) + 0.5) };

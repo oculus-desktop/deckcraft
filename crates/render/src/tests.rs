@@ -372,6 +372,24 @@ fn chart_axis_titles_are_drawn() {
 }
 
 #[test]
+fn long_category_names_are_slanted_so_they_do_not_overlap() {
+    let draw = |names: &[&str]| {
+        let mut c = Chart::sample(ChartType::Column);
+        c.title = None;
+        c.legend = None;
+        c.categories = names.iter().map(|n| n.to_string()).collect();
+        c.series.truncate(1);
+        c.series[0].values = vec![Some(0.0); names.len()];
+        let sh = Shape { id: ShapeId(626), xfrm: Some(Xfrm::new(0.0, 0.0, 960.0, 540.0)), kind: ShapeKind::Chart(Box::new(c)), ..Default::default() };
+        render_slide(&deck_with(vec![sh]), 0, &RenderOpts { scale: 1.0, ..Default::default() })
+    };
+    // Ink above the row upright labels sit on.
+    let raised = |img: &Image| (100..940).flat_map(|x| (450..490).map(move |y| (x, y))).filter(|(x, y)| img.pixel(*x, *y)[0] < 160).count();
+    assert_eq!(raised(&draw(&["Jan"; 12])), 0, "short names stay upright");
+    assert!(raised(&draw(&["Administration"; 12])) > 100, "long names are turned");
+}
+
+#[test]
 fn column_series_draw_their_pattern_fill_and_no_fill_with_their_outline() {
     // Three column series, as PowerPoint draws them: a red-on-yellow pattern, no fill with a blue
     // outline, and no fill at all. None takes a palette colour; the legend keys match the bars.
