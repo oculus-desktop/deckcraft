@@ -379,3 +379,31 @@ fn unchanged_chart_with_a_deleted_series_label_keeps_its_workbook() {
     assert!(parts.iter().any(|(_, data)| data == WORKBOOK), "the embedded workbook is kept");
     assert!(parts.iter().any(|(n, _)| n.starts_with("ppt/charts/_rels/")), "the chart keeps its relationships");
 }
+
+#[test]
+fn unchanged_chart_keeps_its_theme_override() {
+    const OVERRIDE: &str = r#"<a:themeOverride xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/>"#;
+    let mut zip = zip::ZipArchive::new(Cursor::new(with_workbook(&chart_pptx()))).expect("zip");
+    let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let opts = zip::write::SimpleFileOptions::default();
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).expect("entry");
+        let name = f.name().to_string();
+        let mut data = vec![];
+        f.read_to_end(&mut data).expect("read");
+        if name.starts_with("ppt/charts/_rels/") {
+            let rel = r#"<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/themeOverride" Target="../theme/themeOverride1.xml"/></Relationships>"#;
+            data = String::from_utf8(data).expect("rels").replacen("</Relationships>", rel, 1).into_bytes();
+        } else if name == "[Content_Types].xml" {
+            let entry = r#"<Override PartName="/ppt/theme/themeOverride1.xml" ContentType="application/vnd.openxmlformats-officedocument.themeOverride+xml"/></Types>"#;
+            data = String::from_utf8(data).expect("types").replacen("</Types>", entry, 1).into_bytes();
+        }
+        out.start_file(&name, opts).expect("start");
+        out.write_all(&data).expect("write");
+    }
+    out.start_file("ppt/theme/themeOverride1.xml", opts).expect("start");
+    out.write_all(OVERRIDE.as_bytes()).expect("override");
+    let source = out.finish().expect("finish").into_inner();
+    let saved = deckcraft_pptx::export(&deckcraft_pptx::import(&source).expect("import")).expect("export");
+    assert!(parts(&saved).iter().any(|(_, data)| data == OVERRIDE.as_bytes()), "the theme override is kept");
+}

@@ -128,3 +128,28 @@ fn empty_notes_slide_is_preserved_on_save_and_reopen() {
     let mut z2 = zip::ZipArchive::new(Cursor::new(saved_again)).expect("zip");
     assert!(z2.by_name(NOTES).is_ok(), "empty notes slide part is kept on subsequent export");
 }
+
+#[test]
+fn a_notes_slide_keeps_its_slide_number_placeholder() {
+    const NUMBER: &str = r#"<p:sp><p:nvSpPr><p:cNvPr id="4" name="Slide Number Placeholder 3"/><p:cNvSpPr/><p:nvPr><p:ph type="sldNum" sz="quarter" idx="5"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:fld id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}" type="slidenum"><a:t>1</a:t></a:fld></a:p></p:txBody></p:sp></p:spTree>"#;
+    let source = deck();
+    let mut src = zip::ZipArchive::new(Cursor::new(source)).expect("zip");
+    let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for i in 0..src.len() {
+        let mut f = src.by_index(i).expect("entry");
+        let name = f.name().to_string();
+        let mut data = vec![];
+        f.read_to_end(&mut data).expect("read");
+        if name == NOTES {
+            data = String::from_utf8(data).expect("notes").replace("</p:spTree>", NUMBER).into_bytes();
+        }
+        out.start_file(name, zip::write::SimpleFileOptions::default()).expect("start");
+        out.write_all(&data).expect("write");
+    }
+    let bytes = out.finish().expect("finish").into_inner();
+
+    let saved = deckcraft_pptx::export(&deckcraft_pptx::import(&bytes).expect("import")).expect("export");
+    let mut xml = String::new();
+    zip::ZipArchive::new(Cursor::new(&saved)).expect("zip").by_name(NOTES).expect("notes").read_to_string(&mut xml).expect("read");
+    assert!(xml.contains(r#"type="sldNum""#) && xml.contains(r#"type="slidenum""#), "{xml}");
+}
