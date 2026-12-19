@@ -252,3 +252,44 @@ fn textured_fill(bytes: &[u8]) -> Option<Fill> {
     let q = deckcraft_pptx::import(bytes).expect("import");
     q.slides[0].shapes.iter().find(|s| s.name == "Textured").and_then(|s| s.fill.clone())
 }
+
+#[test]
+fn a_picture_with_an_svg_version_keeps_it() {
+    const SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>"#;
+    let source = {
+        let mut z = zip::ZipArchive::new(Cursor::new(deck())).expect("zip");
+        let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let o = zip::write::SimpleFileOptions::default();
+        for i in 0..z.len() {
+            let mut f = z.by_index(i).expect("entry");
+            let mut d = vec![];
+            f.read_to_end(&mut d).expect("read");
+            let name = f.name().to_string();
+            let text = || String::from_utf8(d.clone()).expect("utf8");
+            if name == "[Content_Types].xml" {
+                d = text().replacen("</Types>", r#"<Default Extension="svg" ContentType="image/svg+xml"/></Types>"#, 1).into_bytes();
+            } else if name == "ppt/slides/_rels/slide1.xml.rels" {
+                let rel = r#"<Relationship Id="rIdSvg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/vector.svg"/></Relationships>"#;
+                d = text().replacen("</Relationships>", rel, 1).into_bytes();
+            } else if name == "ppt/slides/slide1.xml" {
+                let xml = text();
+                let at = xml.find("<a:blip ").expect("blip");
+                let end = at + xml[at..].find("/>").expect("an empty blip");
+                let ext = r#"><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rIdSvg"/></a:ext></a:extLst></a:blip>"#;
+                d = format!("{}{ext}{}", &xml[..end], &xml[end + 2..]).into_bytes();
+            }
+            out.start_file(name, o).expect("start");
+            out.write_all(&d).expect("write");
+        }
+        out.start_file("ppt/media/vector.svg", o).expect("start");
+        out.write_all(SVG).expect("svg");
+        out.finish().expect("finish").into_inner()
+    };
+    let saved = deckcraft_pptx::export(&deckcraft_pptx::import(&source).expect("import")).expect("export");
+    let mut z = zip::ZipArchive::new(Cursor::new(saved)).expect("zip");
+    let mut slide = String::new();
+    z.by_name("ppt/slides/slide1.xml").expect("slide").read_to_string(&mut slide).expect("read");
+    assert!(slide.contains("svgBlip"), "{slide}");
+    let names: Vec<String> = z.file_names().map(str::to_string).collect();
+    assert!(names.iter().any(|n| n.ends_with(".svg")), "{names:?}");
+}
