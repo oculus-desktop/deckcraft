@@ -241,8 +241,8 @@ fn editing_a_chart_with_deleted_series_labels_still_writes_the_changes() {
         let chart = chart_of(&saved);
         assert_eq!(chart.series, expected, "the edit was lost (value={value:?}, labels={labels:?})");
         let saved = parts(&saved);
-        assert!(!text_of(&saved, "ppt/charts/chart1.xml").contains("externalData"), "the edited chart must not link to a stale workbook");
-        assert!(saved.iter().all(|(name, _)| !name.starts_with("ppt/embeddings/")), "the stale workbook was retained after an edit");
+        // Unlike upstream, this fork gives an edited chart a new workbook; the old one must go.
+        assert!(saved.iter().all(|(_, data)| data.as_slice() != WORKBOOK), "the stale workbook was retained after an edit");
     }
 }
 
