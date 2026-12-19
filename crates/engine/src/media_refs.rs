@@ -185,6 +185,9 @@ macro_rules! walkers {
             }
             link(&$($m)? s.click, f);
             link(&$($m)? s.hover, f);
+            if let Some(m) = &$($m)? s.math_fallback {
+                fill(&$($m)? m.fill, f);
+            }
             if let Some(d) = &$($m)? s.diagram {
                 for n in &$($m)? d.nodes {
                     if let Some(p) = &$($m)? n.picture {

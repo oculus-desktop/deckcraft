@@ -1904,6 +1904,7 @@ fn shape_to(s: &deckcraft_model::Shape) -> craft_pptx::Shape {
         tags: s.tags.clone(),
         raw_ext: s.raw_ext.clone(),
         diagram: s.diagram.as_ref().map(diagram_to),
+        math_fallback: s.math_fallback.as_ref().map(|m| Box::new(craft_pptx::MathFallback { fill: fill_to(&m.fill), text: text_body_to(&m.text) })),
     }
 }
 
@@ -1937,6 +1938,7 @@ fn shape_from(s: craft_pptx::Shape) -> deckcraft_model::Shape {
         tags: s.tags,
         raw_ext: s.raw_ext,
         diagram: s.diagram.map(diagram_from),
+        math_fallback: s.math_fallback.map(|m| Box::new(deckcraft_model::MathFallback { fill: fill_from(m.fill), text: text_body_from(m.text) })),
     }
 }
 

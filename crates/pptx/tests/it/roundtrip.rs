@@ -854,6 +854,10 @@ fn charts_round_trip() {
             let (mut a, mut b) = (a.clone(), b.clone());
             a.raw = None;
             b.raw = None;
+            // The workbook goes back under a fresh part name.
+            assert_eq!(a.kept.parts.len(), b.kept.parts.len());
+            a.kept = Default::default();
+            b.kept = Default::default();
             assert_eq!(a, b);
         }
     }

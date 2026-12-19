@@ -371,6 +371,18 @@ pub struct Shape {
     /// On a SmartArt group: the diagram's text outline, from which its shapes are regenerated.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diagram: Option<Diagram>,
+    /// On a shape with equations: the picture of them the file carried for readers without OMML.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub math_fallback: Option<Box<MathFallback>>,
+}
+
+/// The fallback picture fill of an equation shape.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MathFallback {
+    pub fill: style::Fill,
+    /// The text the picture shows; once the shape's text differs, the picture is stale.
+    pub text: TextBody,
 }
 
 /// A SmartArt diagram's data: its layout and its outline of nodes (the Text Pane).
@@ -446,6 +458,7 @@ impl Default for Shape {
             tags: vec![],
             raw_ext: None,
             diagram: None,
+            math_fallback: None,
         }
     }
 }

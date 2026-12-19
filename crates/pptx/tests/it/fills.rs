@@ -293,3 +293,29 @@ fn a_picture_with_an_svg_version_keeps_it() {
     let names: Vec<String> = z.file_names().map(str::to_string).collect();
     assert!(names.iter().any(|n| n.ends_with(".svg")), "{names:?}");
 }
+
+#[test]
+fn an_equation_keeps_its_fallback_picture() {
+    use deckcraft_model::MathFallback;
+    use deckcraft_model::text::{Paragraph, Run, RunKind, TextBody};
+
+    let omml = r#"<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>x</m:t></m:r></m:oMath>"#;
+    let mut p = defaults::new_presentation(None);
+    let media = p.add_media("eq.png", "image/png", vec![1, 2, 3, 4]).expect("media");
+    let run = Run { text: "x".into(), kind: RunKind::Math { omml: omml.into() }, props: Default::default() };
+    let text = TextBody { paragraphs: vec![Paragraph { runs: vec![run], ..Default::default() }], ..Default::default() };
+    let shape = Shape {
+        id: ShapeId(p.alloc_id().expect("id")),
+        text: Some(text.clone()),
+        math_fallback: Some(Box::new(MathFallback { fill: Fill::Picture(PictureFill { media, ..Default::default() }), text })),
+        ..Default::default()
+    };
+    std::sync::Arc::make_mut(&mut p.slides[0]).shapes.push(shape);
+
+    let first = deckcraft_pptx::export(&p).expect("export");
+    let saved = deckcraft_pptx::export(&deckcraft_pptx::import(&first).expect("import")).expect("export");
+    let mut xml = String::new();
+    zip::ZipArchive::new(Cursor::new(&saved)).expect("zip").by_name("ppt/slides/slide1.xml").expect("slide").read_to_string(&mut xml).expect("read");
+    let fallback = xml.split("<mc:Fallback>").nth(1).expect("a fallback");
+    assert!(fallback.split("</mc:Fallback>").next().unwrap_or_default().contains("<a:blipFill"), "{xml}");
+}

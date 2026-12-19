@@ -34,15 +34,23 @@ fn with_workbook(bytes: &[u8]) -> Vec<u8> {
         let name = f.name().to_string();
         let mut data = vec![];
         f.read_to_end(&mut data).expect("read");
-        if name.starts_with("ppt/charts/chart") && name.ends_with(".xml") && !name.contains("_rels") {
-            let xml = String::from_utf8(data).expect("chart xml");
+        // The export's own workbook and chart relationships give way to the ones added below.
+        if name.starts_with("ppt/embeddings/") || name.starts_with("ppt/charts/_rels/") {
+            continue;
+        }
+        if name.starts_with("ppt/charts/chart") && name.ends_with(".xml") {
+            let mut xml = String::from_utf8(data).expect("chart xml");
+            xml = xml.replace(r#"<c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData>"#, "");
             assert!(xml.contains("</c:chartSpace>"), "{name}");
             data = xml
                 .replacen("</c:chartSpace>", r#"<c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData></c:chartSpace>"#, 1)
                 .into_bytes();
             chart_part = Some(name.clone());
         } else if name == "[Content_Types].xml" {
-            let xml = String::from_utf8(data).expect("content types");
+            let xml = String::from_utf8(data).expect("content types").replace(
+                r#"<Override PartName="/ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>"#,
+                "",
+            );
             data = xml
                 .replacen(
                     "</Types>",
@@ -133,13 +141,14 @@ fn an_edited_chart_does_not_write_a_stale_workbook() {
     let value = chart.series.get_mut(0).and_then(|s| s.values.get_mut(0)).expect("value");
     *value = Some(99.0);
     let saved = parts(&deckcraft_pptx::export(&p).expect("export"));
-    assert!(saved.iter().all(|(n, _)| !n.starts_with("ppt/embeddings/")), "a stale workbook was written after the chart changed");
+    assert!(saved.iter().all(|(_, d)| d != WORKBOOK), "a stale workbook was written after the chart changed");
+    assert!(saved.iter().any(|(n, _)| n.starts_with("ppt/embeddings/") && n.ends_with(".xlsx")), "the new data has a workbook");
     let xml = saved
         .iter()
         .find(|(n, _)| n.starts_with("ppt/charts/chart") && n.ends_with(".xml"))
         .map(|(_, d)| String::from_utf8_lossy(d).into_owned())
         .expect("chart xml");
-    assert!(!xml.contains("externalData"), "{xml}");
+    assert!(xml.contains("externalData"), "{xml}");
 }
 
 fn png(rgb: [u8; 3]) -> Vec<u8> {
@@ -159,6 +168,9 @@ fn rewrite(src: &[u8], edit: impl Fn(&str, Vec<u8>) -> Vec<u8>, extra: &[(&str, 
         let name = f.name().to_string();
         let mut data = vec![];
         f.read_to_end(&mut data).expect("read");
+        if extra.iter().any(|(n, _)| *n == name) {
+            continue;
+        }
         let data = edit(&name, data);
         out.start_file(&name, opts).expect("start");
         out.write_all(&data).expect("write");
