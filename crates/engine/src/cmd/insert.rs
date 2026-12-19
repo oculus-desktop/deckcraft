@@ -83,7 +83,15 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             photo_album_edit
         ),
-        cmd!("insert.table", "Table…", ["Insert", "Tables"], None, "{rows, cols, rect?, placeholder?: id of an empty content placeholder to fill}", has_slide, table),
+        cmd!(
+            "insert.table",
+            "Table…",
+            ["Insert", "Tables"],
+            None,
+            "{rows, cols, rect?, placeholder?: id of an empty content placeholder to fill}",
+            has_slide,
+            table
+        ),
         cmd!(
             "insert.chart",
             "Chart…",
@@ -267,15 +275,26 @@ fn insert_shape(s: &mut Session, p: &Value) -> Result<Value> {
         x.flip_v = fl.contains('v');
     }
     if !line_like {
-        shape.text = Some(TextBody { paragraphs: vec![], ..Default::default() });
-        if let Some(t) = str_param(p, "text") {
-            shape.text = Some(TextBody::from_text(t));
-        }
-        if let Some(tb) = shape.text.as_mut() {
-            for para in &mut tb.paragraphs {
-                para.props.align = Some(deckcraft_model::text::Align::Center);
+        // As in PowerPoint, text in a shape is centred, also when it is typed later (the model
+        // already centres it vertically). The list style holds that for a shape with no text yet.
+        let centred = deckcraft_model::text::Align::Center;
+        let tb = match str_param(p, "text") {
+            Some(t) => {
+                let mut tb = TextBody::from_text(t);
+                for para in &mut tb.paragraphs {
+                    para.props.align = Some(centred);
+                }
+                tb
             }
-        }
+            None => {
+                let mut tb = TextBody { paragraphs: vec![], ..Default::default() };
+                let mut level = deckcraft_model::text::LevelStyle::default();
+                level.para.align = Some(centred);
+                tb.list_style.set(0, level);
+                tb
+            }
+        };
+        shape.text = Some(tb);
     } else {
         shape.kind = if preset.contains("Connector") { ShapeKind::Connector { start: None, end: None } } else { ShapeKind::Shape };
         if preset == "straightConnector1" {

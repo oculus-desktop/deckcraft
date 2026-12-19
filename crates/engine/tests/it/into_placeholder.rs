@@ -29,7 +29,8 @@ fn a_table_or_chart_takes_the_placeholders_place_in_one_step() {
         s.execute("edit.redo", &json!({})).expect("redo");
         let bytes = deckcraft_pptx::export(&s.doc().expect("doc").doc).expect("export");
         let q = deckcraft_pptx::import(&bytes).expect("import");
-        let saved = q.slides.get(1).expect("slide").shapes.iter().find(|x| matches!(x.kind, ShapeKind::Table(_) | ShapeKind::Chart(_))).expect("saved");
+        let saved =
+            q.slides.get(1).expect("slide").shapes.iter().find(|x| matches!(x.kind, ShapeKind::Table(_) | ShapeKind::Chart(_))).expect("saved");
         assert!(saved.ph.is_some(), "{command}: placeholder link after a save");
 
         // Not a placeholder: refused, and nothing changes.
@@ -37,4 +38,33 @@ fn a_table_or_chart_takes_the_placeholders_place_in_one_step() {
         assert!(s.execute(command, &json!({"placeholder": 9999})).is_err());
         assert_eq!(slide(&s).shapes.len(), n);
     }
+}
+
+#[test]
+fn text_typed_in_a_new_shape_is_centred_and_in_a_text_box_is_not() {
+    use deckcraft_model::text::Align;
+    let mut s = Session::with_new();
+    let typed = |s: &mut Session, command: &str, params: serde_json::Value| {
+        let id = s.execute(command, &params).expect(command)["id"].clone();
+        s.execute("text.edit", &json!({"id": id})).expect("edit");
+        s.execute("text.insert", &json!({"text": "Hello"})).expect("type");
+        s.execute("text.exit", &json!({})).expect("done");
+    };
+    let aligns = |p: &deckcraft_model::Presentation| -> Vec<Option<Align>> {
+        p.slides[0]
+            .shapes
+            .iter()
+            .filter(|x| x.ph.is_none())
+            .filter_map(|x| x.text.as_ref())
+            .map(|t| t.paragraphs.first().and_then(|p| p.props.align).or_else(|| t.list_style.level(0).and_then(|l| l.para.align)))
+            .collect()
+    };
+    typed(&mut s, "shape.insert", json!({"preset": "rect"}));
+    typed(&mut s, "insert.textBox", json!({}));
+    let doc = s.doc().expect("doc").doc.clone();
+    assert_eq!(aligns(&doc).first(), Some(&Some(Align::Center)));
+    assert_ne!(aligns(&doc).get(1), Some(&Some(Align::Center)), "a text box stays left");
+    // It survives a save.
+    let q = deckcraft_pptx::import(&deckcraft_pptx::export(&doc).expect("export")).expect("import");
+    assert_eq!(aligns(&q).first(), Some(&Some(Align::Center)));
 }
