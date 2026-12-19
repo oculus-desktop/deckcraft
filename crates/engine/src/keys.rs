@@ -66,6 +66,9 @@ impl Session {
             self.tool.edit_segment = None;
             return Ok(json!({"handled": true, "command": "shape.editPoints"}));
         }
+        if editing && mods.cmd && !mods.alt && !mods.shift && matches!(k, "enter" | "return") && self.next_placeholder()? {
+            return Ok(json!({"handled": true}));
+        }
         if editing && let Some((id, params)) = self.text_key(k, mods) {
             let r = self.execute(id, &params)?;
             return Ok(json!({"handled": true, "command": id, "result": r}));
@@ -317,6 +320,33 @@ impl Session {
         })
     }
 
+    /// Ctrl+Enter in edited text, as in PowerPoint: edit the next placeholder of the slide;
+    /// after the last one, add a slide and edit its first. `false` for notes.
+    fn next_placeholder(&mut self) -> Result<bool> {
+        let st = self.doc()?;
+        let Some(t) = st.selection.text.clone() else { return Ok(false) };
+        if t.notes {
+            return Ok(false);
+        }
+        let here = st.shapes().iter().position(|s| s.id == t.shape).map_or(0, |i| i + 1);
+        let next = st.shapes().iter().skip(here).find(|s| takes_text(s)).map(|s| s.id);
+        let id = match next {
+            Some(id) => Some(id),
+            None => {
+                self.execute("text.exit", &json!({}))?;
+                self.execute("slide.new", &json!({}))?;
+                self.doc()?.shapes().iter().find(|s| takes_text(s)).map(|s| s.id)
+            }
+        };
+        if let Some(id) = id {
+            if next.is_some() {
+                self.execute("text.exit", &json!({}))?;
+            }
+            self.execute("text.edit", &json!({"id": id, "end": true}))?;
+        }
+        Ok(true)
+    }
+
     /// Tab (`back`: Shift+Tab) in edited text where it is not a tab character: in a table cell it goes to the next or
     /// previous cell, at the start of a paragraph or over a range it changes the list level. `false` elsewhere, where
     /// Tab types a tab.
@@ -355,6 +385,17 @@ impl Session {
         self.execute("text.edit", &json!({"id": t.shape, "cell": [ni / nc, ni % nc]}))?;
         self.execute("text.selectAll", &json!({}))
     }
+}
+
+/// A visible placeholder that holds typed text (not the date, footer or slide number).
+fn takes_text(shape: &deckcraft_model::Shape) -> bool {
+    use deckcraft_model::PhType;
+    !shape.hidden
+        && matches!(shape.kind, deckcraft_model::ShapeKind::Shape)
+        && shape
+            .ph
+            .as_ref()
+            .is_some_and(|ph| !matches!(ph.kind, PhType::Date | PhType::Footer | PhType::SlideNum | PhType::Header | PhType::SlideImage))
 }
 
 #[cfg(test)]
