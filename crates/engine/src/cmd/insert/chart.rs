@@ -1,5 +1,5 @@
 use super::{
-    Chart, ChartType, Result, RunKind, Session, Shape, ShapeKind, Value, Xfrm, add_shape, bad, bool_param, color_value, edit_shapes, json,
+    Chart, ChartType, Result, RunKind, Session, Shape, ShapeKind, Value, Xfrm, add_or_fill, bad, bool_param, color_value, edit_shapes, json,
     rect_param, str_param,
 };
 
@@ -56,7 +56,7 @@ pub(super) fn chart(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let size = s.doc()?.doc.slide_size;
     let rect = rect_param(p, "rect").unwrap_or(Xfrm::new(size.width * 0.15, size.height * 0.15, size.width * 0.7, size.height * 0.7));
-    let id = add_shape(s, "insert.chart", Shape { xfrm: Some(rect), kind: ShapeKind::Chart(Box::new(c)), ..Default::default() }, true)?;
+    let id = add_or_fill(s, "insert.chart", p, Shape { xfrm: Some(rect), kind: ShapeKind::Chart(Box::new(c)), ..Default::default() })?;
     Ok(json!({"id": id}))
 }
 

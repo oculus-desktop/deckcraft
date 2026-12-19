@@ -5,7 +5,7 @@ use deckcraft_geom::Xfrm;
 use deckcraft_model::chart::ChartType;
 use deckcraft_model::style::PictureFill;
 use deckcraft_model::text::{AutoFit, RunKind, TextBody};
-use deckcraft_model::{Chart, ColorRef, Fill, Geom, Line, MediaClip, Shape, ShapeId, ShapeKind, ShapeStyle, Table};
+use deckcraft_model::{Chart, ColorRef, Fill, Geom, Line, MediaClip, PhType, Shape, ShapeId, ShapeKind, ShapeStyle, Table};
 use serde_json::{Value, json};
 
 use super::{
@@ -83,7 +83,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             photo_album_edit
         ),
-        cmd!("insert.table", "Table…", ["Insert", "Tables"], None, "{rows, cols, rect?}", has_slide, table),
+        cmd!("insert.table", "Table…", ["Insert", "Tables"], None, "{rows, cols, rect?, placeholder?: id of an empty content placeholder to fill}", has_slide, table),
         cmd!(
             "insert.chart",
             "Chart…",
@@ -212,6 +212,38 @@ pub(crate) fn add_shape(s: &mut Session, cmd: &str, mut shape: Shape, select: bo
             sel.shapes = vec![id];
             sel.text = None;
         }
+        Ok(id)
+    })
+}
+
+/// Adds `shape`, or with `placeholder: id` puts it in that empty content placeholder's place: one
+/// undo step, keeping the placeholder's id, position in the stack and layout link.
+pub(crate) fn add_or_fill(s: &mut Session, cmd: &str, p: &Value, mut shape: Shape) -> Result<ShapeId> {
+    let Some(id) = crate::cmd::id_param(p, "placeholder", cmd)? else { return add_shape(s, cmd, shape, true) };
+    let empty = |x: &Shape| {
+        x.id == id
+            && x.kind == ShapeKind::Shape
+            && x.ph.as_ref().is_some_and(|h| matches!(h.kind, PhType::Obj | PhType::Body | PhType::Table | PhType::Chart))
+            && x.text.as_ref().is_none_or(|t| t.is_empty())
+    };
+    let st = s.doc()?;
+    let target = st.shapes().iter().find(|x| empty(x)).ok_or_else(|| bad(cmd, format!("shape {} is not an empty content placeholder", id.0)))?;
+    if rect_param(p, "rect").is_none() {
+        shape.xfrm = Some(crate::cmd::xfrm_of(&st.doc, &st.selection, target));
+    }
+    shape.ph.clone_from(&target.ph);
+    shape.id = id;
+    s.edit(|doc, sel| {
+        if shape.name.is_empty() {
+            let base = auto_name_base(&shape);
+            let (taken, count) = super::current_names(doc, sel);
+            shape.name = first_free_name(&base, &taken, count);
+        }
+        let list = crate::shapes_mut(doc, sel).ok_or_else(|| bad(cmd, "no slide"))?;
+        let slot = list.iter_mut().find(|x| x.id == id).ok_or_else(|| bad(cmd, "the placeholder is gone"))?;
+        *slot = shape;
+        sel.shapes = vec![id];
+        sel.text = None;
         Ok(id)
     })
 }
@@ -355,7 +387,7 @@ fn table(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     }
-    let id = add_shape(s, "insert.table", Shape { xfrm: Some(rect), kind: ShapeKind::Table(t), ..Default::default() }, true)?;
+    let id = add_or_fill(s, "insert.table", p, Shape { xfrm: Some(rect), kind: ShapeKind::Table(t), ..Default::default() })?;
     Ok(json!({"id": id}))
 }
 
